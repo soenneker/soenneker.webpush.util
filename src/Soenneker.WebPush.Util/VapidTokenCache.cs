@@ -12,6 +12,7 @@ namespace Soenneker.WebPush.Util;
 
 internal sealed class VapidTokenCache(TimeProvider clock)
 {
+    private static readonly string _header = Base64Url.EncodeToString("{\"typ\":\"JWT\",\"alg\":\"ES256\"}"u8);
     private static readonly TimeSpan _lifetime = TimeSpan.FromHours(12);
     private static readonly TimeSpan _refreshBefore = TimeSpan.FromMinutes(5);
 
@@ -63,9 +64,10 @@ internal sealed class VapidTokenCache(TimeProvider clock)
             writer.WriteEndObject();
         }
 
-        string header = Base64Url.EncodeToString("{\"typ\":\"JWT\",\"alg\":\"ES256\"}"u8);
-        string token = $"{header}.{Base64Url.EncodeToString(claims.WrittenSpan)}";
-        byte[] publicKey = Base64Url.DecodeFromChars(credentials.PublicKey);
+        string token = $"{_header}.{Base64Url.EncodeToString(claims.WrittenSpan)}";
+        Span<byte> publicKey = stackalloc byte[65];
+        if (Base64Url.DecodeFromChars(credentials.PublicKey, publicKey) != publicKey.Length)
+            throw new InvalidOperationException("Expected an uncompressed P-256 public key.");
         ECParameters parameters = WebPushEncryption.ReadPoint(publicKey);
 
         using var verifier = ECDsa.Create(parameters);
@@ -73,8 +75,10 @@ internal sealed class VapidTokenCache(TimeProvider clock)
         try
         {
             using var signer = ECDsa.Create(parameters);
-            byte[] data = Encoding.ASCII.GetBytes(token);
-            byte[] signature = signer.SignData(data, HashAlgorithmName.SHA256, DSASignatureFormat.IeeeP1363FixedFieldConcatenation);
+            Span<byte> data = token.Length <= 512 ? stackalloc byte[token.Length] : new byte[token.Length];
+            Encoding.ASCII.GetBytes(token, data);
+            Span<byte> signature = stackalloc byte[64];
+            signer.SignData(data, signature, HashAlgorithmName.SHA256, DSASignatureFormat.IeeeP1363FixedFieldConcatenation);
             if (!verifier.VerifyData(data, signature, HashAlgorithmName.SHA256, DSASignatureFormat.IeeeP1363FixedFieldConcatenation))
                 throw new InvalidOperationException("The VAPID private and public keys do not match.");
 
