@@ -21,7 +21,7 @@
     <ItemGroup>
         <PackageReference Include="Microsoft.Extensions.TimeProvider.Testing" Version="11.1.0" />
         <PackageReference Include="Soenneker.Utils.Test" Version="11.0.352" />
-        <PackageReference Include="Soenneker.Tests.HostedUnit" Version="11.0.469" />
+        <PackageReference Include="Soenneker.Tests.HostedUnit" Version="11.0.471" />
         <PackageReference Include="Soenneker.Cryptography.Vapid" Version="11.0.4" />
         <PackageReference Include="TUnit" Version="1.95.10" />
     </ItemGroup>
